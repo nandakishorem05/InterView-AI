@@ -1,0 +1,19 @@
+Job Title: Junior Data Scientist
+Company: Horizon AI Labs (Fictional)
+Experience Requirements: 0-2 years (internships and strong ML projects welcome)
+Education Requirements: Bachelor's degree in Computer Science, BCA, Data Science, or related field.
+
+Responsibilities:
+- Build, evaluate, and iterate on supervised machine learning models for pricing and forecasting.
+- Clean, preprocess, and engineer features from structured tabular and text datasets.
+- Collaborate with product engineers to deploy models behind clean Python APIs.
+- Communicate model limitations, evaluation metrics, and trade-offs clearly to stakeholders.
+
+Required Skills:
+Python, Pandas, NumPy, Scikit-learn, Machine Learning, SQL, Statistics, Git
+
+Preferred Skills:
+RAG, LLM, FastAPI, Docker, Feature Engineering, Cross-validation
+
+Tools and Technologies:
+Python, Jupyter, Scikit-learn, SQLite/PostgreSQL, Ollama or Hugging Face Transformers
