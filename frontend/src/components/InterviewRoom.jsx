@@ -43,7 +43,7 @@ export default function InterviewRoom({
   const [error, setError] = useState(null);
   const [elapsed, setElapsed] = useState(interviewState?.elapsed_seconds || 0);
 
-  const chatBottomRef = useRef(null);
+  const chatContainerRef = useRef(null);
   const lastSpokenTurnRef = useRef(-1);
   const submittingRef = useRef(false);
 
@@ -78,8 +78,15 @@ export default function InterviewRoom({
   }, [isCompleted]);
 
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [turns.length]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const el = chatContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+  }, [turns.length, submitting]);
 
   const submitTextOrVoice = useCallback(
     async (textToSend, modeOverride) => {
@@ -439,6 +446,7 @@ export default function InterviewRoom({
           </span>
         </div>
         <div
+          ref={chatContainerRef}
           className={`${
             voiceEnabled && !isCompleted ? 'h-[300px]' : 'h-[440px]'
           } overflow-y-auto p-4 space-y-4 sm:p-6`}
@@ -498,7 +506,6 @@ export default function InterviewRoom({
             Interviewer is reviewing your response and preparing the next question...
           </div>
         )}
-        <div ref={chatBottomRef} />
         </div>
       </div>
 
