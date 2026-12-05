@@ -39,3 +39,10 @@ Thumbs.db
 *.pt
 *.safetensors
 models/
+
+# Local-only testing, scripts, and PDF technical guide (kept on disk, excluded from GitHub)
+tests/
+scripts/
+documentation/INTERVIEWMATE_AI_COMPLETE_TECHNICAL_GUIDE.pdf
+documentation/generate_guide.py
+documentation/diagrams/

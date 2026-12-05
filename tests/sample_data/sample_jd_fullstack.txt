@@ -1,8 +1,0 @@
-Job Title: Junior Full-Stack Developer
-Experience Requirements: 0-1.5 years
-Required Skills: React, JavaScript, Tailwind CSS, Python, FastAPI, SQL, REST API, Git
-Preferred Skills: TypeScript, Docker, Pytest, PostgreSQL
-Responsibilities:
-- Build responsive frontend interfaces in React and Tailwind CSS.
-- Design maintainable backend REST APIs using Python and FastAPI.
-- Write unit and integration tests to ensure reliability.
