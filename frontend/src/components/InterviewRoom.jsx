@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bot,
@@ -6,13 +6,16 @@ import {
   Clock,
   FileBarChart2,
   Loader2,
+  MessageSquare,
   Mic,
   MicOff,
+  PhoneCall,
+  PhoneOff,
+  Radio,
   Send,
   StopCircle,
   User,
   Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { extractErrorMessage, interviewApi } from '../api/client';
 import { useVoiceControls } from '../hooks/useVoiceControls';
@@ -21,7 +24,8 @@ function formatTimer(seconds) {
   const m = Math.floor(seconds / 60)
     .toString()
     .padStart(2, '0');
-  const s = (seconds % 60).toString().padStart(2, '0');
+  const s = (seconds % 60).toString()
+    .padStart(2, '0');
   return `${m}:${s}`;
 }
 
@@ -41,14 +45,18 @@ export default function InterviewRoom({
 
   const chatBottomRef = useRef(null);
   const lastSpokenTurnRef = useRef(-1);
+  const submittingRef = useRef(false);
 
   const {
     voiceEnabled,
     setVoiceEnabled,
+    autoSendOnPause,
+    setAutoSendOnPause,
     isSpeaking,
     isRecording,
     isTranscribing,
     voiceError,
+    setVoiceError,
     speakText,
     stopSpeaking,
     startRecording,
@@ -73,6 +81,47 @@ export default function InterviewRoom({
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [turns.length]);
 
+  const submitTextOrVoice = useCallback(
+    async (textToSend, modeOverride) => {
+      const cleaned = (textToSend ?? answer).trim();
+      if (!cleaned || submittingRef.current || isCompleted) return;
+
+      submittingRef.current = true;
+      setError(null);
+      stopSpeaking();
+      stopRecording();
+      setSubmitting(true);
+      try {
+        const updated = await interviewApi.submitAnswer(
+          sessionId,
+          cleaned,
+          modeOverride || answerMode
+        );
+        setAnswer('');
+        setAnswerMode(voiceEnabled ? 'voice' : 'text');
+        onStateUpdate(updated);
+      } catch (err) {
+        setError(extractErrorMessage(err));
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [answer, answerMode, isCompleted, onStateUpdate, sessionId, stopRecording, stopSpeaking, voiceEnabled]
+  );
+
+  const beginVoiceListening = useCallback(() => {
+    if (isCompleted || submittingRef.current) return;
+    setAnswerMode('voice');
+    startRecording({
+      onTranscriptChunk: (txt) => setAnswer(txt),
+      onFinalTranscript: (txt) => setAnswer(txt),
+      onAutoSubmit: (spokenText) => submitTextOrVoice(spokenText, 'voice'),
+      silenceMs: 2400,
+    });
+  }, [isCompleted, startRecording, submitTextOrVoice]);
+
+  // Real-Time Voice Loop: AI speaks new turn -> automatically starts listening
   useEffect(() => {
     if (
       voiceEnabled &&
@@ -81,34 +130,46 @@ export default function InterviewRoom({
       latestTurn.candidate_answer == null
     ) {
       lastSpokenTurnRef.current = latestTurn.turn_index;
-      speakText(latestTurn.interviewer_message);
+      speakText(latestTurn.interviewer_message, {
+        force: true,
+        onFinished: () => {
+          if (!isCompleted && latestTurn.next_action !== 'end_interview') {
+            beginVoiceListening();
+          }
+        },
+      });
     }
-  }, [voiceEnabled, latestTurn, speakText]);
+  }, [voiceEnabled, latestTurn, speakText, beginVoiceListening, isCompleted]);
+
+  const handleToggleLiveVoiceCall = () => {
+    setVoiceError(null);
+    if (voiceEnabled) {
+      stopSpeaking();
+      stopRecording();
+      setVoiceEnabled(false);
+      setAnswerMode('text');
+    } else {
+      setVoiceEnabled(true);
+      setAnswerMode('voice');
+      if (latestTurn && latestTurn.candidate_answer == null && !isCompleted) {
+        lastSpokenTurnRef.current = latestTurn.turn_index;
+        speakText(latestTurn.interviewer_message, {
+          force: true,
+          onFinished: () => beginVoiceListening(),
+        });
+      }
+    }
+  };
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
-    if (!answer.trim() || submitting || isCompleted) return;
-
-    setError(null);
-    stopSpeaking();
-    if (isRecording) stopRecording();
-    setSubmitting(true);
-    try {
-      const updated = await interviewApi.submitAnswer(sessionId, answer.trim(), answerMode);
-      setAnswer('');
-      setAnswerMode('text');
-      onStateUpdate(updated);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
+    await submitTextOrVoice(answer, answerMode);
   };
 
   const handleEndEarly = async () => {
     setError(null);
     stopSpeaking();
-    if (isRecording) stopRecording();
+    stopRecording();
     setEnding(true);
     try {
       const updated = await interviewApi.endInterview(sessionId);
@@ -134,14 +195,11 @@ export default function InterviewRoom({
   };
 
   const toggleMic = () => {
+    if (isSpeaking) stopSpeaking();
     if (isRecording) {
       stopRecording();
     } else {
-      setAnswerMode('voice');
-      startRecording({
-        onTranscriptChunk: (txt) => setAnswer(txt),
-        onFinalTranscript: (txt) => setAnswer(txt),
-      });
+      beginVoiceListening();
     }
   };
 
@@ -156,7 +214,11 @@ export default function InterviewRoom({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <span
+                className={`inline-flex h-2.5 w-2.5 rounded-full ${
+                  voiceEnabled && !isCompleted ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'
+                }`}
+              />
               <h2 className="text-base font-bold text-slate-900">
                 {interviewState?.target_job_title || 'Practice Interview'}
               </h2>
@@ -178,18 +240,22 @@ export default function InterviewRoom({
 
             <button
               type="button"
-              onClick={() => {
-                if (voiceEnabled) stopSpeaking();
-                setVoiceEnabled(!voiceEnabled);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 transition ${
+              onClick={handleToggleLiveVoiceCall}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold ring-1 transition ${
                 voiceEnabled
-                  ? 'bg-brand-50 text-brand-700 ring-brand-200'
-                  : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'
+                  ? 'bg-emerald-600 text-white ring-emerald-600 shadow-sm hover:bg-emerald-700'
+                  : 'bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100'
               }`}
             >
-              {voiceEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              Voice {voiceEnabled ? 'ON' : 'OFF'}
+              {voiceEnabled ? (
+                <>
+                  <PhoneOff className="h-3.5 w-3.5" /> End Voice Call (Switch to Chat)
+                </>
+              ) : (
+                <>
+                  <PhoneCall className="h-3.5 w-3.5" /> Start Real-Time Voice Call
+                </>
+              )}
             </button>
 
             {!isCompleted && (
@@ -233,8 +299,141 @@ export default function InterviewRoom({
         </div>
       )}
 
-      {/* CONVERSATION THREAD */}
-      <div className="h-[460px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4 sm:p-6">
+      {/* REAL-TIME VOICE CALL STAGE */}
+      {voiceEnabled && !isCompleted && (
+        <div className="rounded-2xl border border-brand-200 bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-6 text-white shadow-md">
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div className="relative flex items-center justify-center">
+              {(isSpeaking || isRecording) && (
+                <span
+                  className={`absolute h-24 w-24 rounded-full opacity-35 animate-ping ${
+                    isSpeaking ? 'bg-indigo-400' : 'bg-emerald-400'
+                  }`}
+                />
+              )}
+              <div
+                className={`relative flex h-20 w-20 items-center justify-center rounded-full shadow-lg transition ${
+                  isSpeaking
+                    ? 'bg-indigo-500'
+                    : isRecording
+                    ? 'bg-emerald-500'
+                    : submitting
+                    ? 'bg-amber-500'
+                    : 'bg-slate-700'
+                }`}
+              >
+                {submitting ? (
+                  <Loader2 className="h-9 w-9 animate-spin" />
+                ) : isSpeaking ? (
+                  <Volume2 className="h-9 w-9" />
+                ) : isRecording ? (
+                  <Radio className="h-9 w-9 animate-pulse" />
+                ) : (
+                  <MicOff className="h-9 w-9 text-slate-300" />
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-sm font-bold tracking-wide uppercase text-indigo-200">
+                {submitting
+                  ? 'Interviewer is thinking...'
+                  : isSpeaking
+                  ? 'Interviewer is speaking...'
+                  : isRecording
+                  ? 'Listening — speak naturally...'
+                  : 'Mic paused — click Speak to answer'}
+              </p>
+              {latestTurn && (
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-100">
+                  “{latestTurn.interviewer_message}”
+                </p>
+              )}
+            </div>
+
+            {/* Live spoken transcript box */}
+            <div className="w-full max-w-2xl rounded-xl bg-white/10 p-3 text-left backdrop-blur">
+              <div className="mb-1 flex items-center justify-between text-[11px] text-indigo-200">
+                <span>Live Spoken Transcript (editable)</span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={autoSendOnPause}
+                    onChange={(e) => setAutoSendOnPause(e.target.checked)}
+                    className="rounded border-white/30"
+                  />
+                  Auto-send on 2.5s pause
+                </label>
+              </div>
+              <textarea
+                rows={2}
+                value={answer}
+                disabled={submitting}
+                onChange={(e) => setAnswer(e.target.value)}
+                placeholder={
+                  isSpeaking
+                    ? 'Wait for the interviewer to finish speaking, or click Interrupt & Speak...'
+                    : 'Start speaking into your microphone...'
+                }
+                className="w-full rounded-lg bg-slate-950/60 p-2.5 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={toggleMic}
+                disabled={submitting || isTranscribing}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold shadow transition ${
+                  isRecording
+                    ? 'bg-rose-600 text-white hover:bg-rose-700'
+                    : 'bg-emerald-500 text-white hover:bg-emerald-600'
+                }`}
+              >
+                {isRecording ? (
+                  <>
+                    <MicOff className="h-4 w-4" /> Pause Mic
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" /> {isSpeaking ? 'Interrupt & Speak' : 'Speak Answer'}
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting || !answer.trim()}
+                onClick={() => submitTextOrVoice(answer, 'voice')}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-brand-500 disabled:opacity-40"
+              >
+                <Send className="h-4 w-4" /> Send Answer Now
+              </button>
+
+              {latestTurn && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    isSpeaking
+                      ? stopSpeaking()
+                      : speakText(latestTurn.interviewer_message, { force: true })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20"
+                >
+                  <Volume2 className="h-4 w-4" /> {isSpeaking ? 'Stop Audio' : 'Replay Question'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONVERSATION TRANSCRIPT HISTORY */}
+      <div
+        className={`${
+          voiceEnabled && !isCompleted ? 'h-[260px]' : 'h-[460px]'
+        } overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4 sm:p-6`}
+      >
         {turns.map((turn) => (
           <div key={turn.turn_index} className="space-y-3">
             {/* AI Interviewer Message */}
@@ -251,15 +450,17 @@ export default function InterviewRoom({
                   <span className="rounded bg-white px-2 py-0.5 text-slate-500 ring-1 ring-slate-200">
                     {turn.topic}
                   </span>
-                  {voiceEnabled && (
-                    <button
-                      type="button"
-                      onClick={() => (isSpeaking ? stopSpeaking() : speakText(turn.interviewer_message))}
-                      className="inline-flex items-center gap-1 text-brand-600 hover:underline"
-                    >
-                      <Volume2 className="h-3 w-3" /> {isSpeaking ? 'Stop' : 'Speak'}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isSpeaking
+                        ? stopSpeaking()
+                        : speakText(turn.interviewer_message, { force: true })
+                    }
+                    className="inline-flex items-center gap-1 text-brand-600 hover:underline"
+                  >
+                    <Volume2 className="h-3 w-3" /> {isSpeaking ? 'Stop' : 'Speak'}
+                  </button>
                 </div>
                 <p className="whitespace-pre-line leading-relaxed">{turn.interviewer_message}</p>
               </div>
@@ -291,7 +492,7 @@ export default function InterviewRoom({
         <div ref={chatBottomRef} />
       </div>
 
-      {/* ANSWER COMPOSER OR FINAL REPORT ACTION */}
+      {/* CHAT COMPOSER OR FINAL REPORT ACTION */}
       {isCompleted ? (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
           <div className="flex items-center gap-3">
@@ -325,77 +526,49 @@ export default function InterviewRoom({
           )}
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
-        >
-          <textarea
-            rows={4}
-            value={answer}
-            disabled={submitting}
-            onChange={(e) => setAnswer(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                handleSubmit();
-              }
-            }}
-            placeholder={
-              voiceEnabled
-                ? 'Click the microphone to speak your answer (you can review & edit before submitting), or type here...'
-                : 'Type your answer clearly (Ctrl+Enter to submit)...'
-            }
-            className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-          />
+        !voiceEnabled && (
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+          >
+            <textarea
+              rows={4}
+              value={answer}
+              disabled={submitting}
+              onChange={(e) => setAnswer(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                  handleSubmit();
+                }
+              }}
+              placeholder="Type your answer clearly (Ctrl+Enter to submit), or click 'Start Real-Time Voice Call' above to talk..."
+              className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            />
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {voiceEnabled && (
-                <button
-                  type="button"
-                  onClick={toggleMic}
-                  disabled={submitting || isTranscribing}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                    isRecording
-                      ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
-                  }`}
-                >
-                  {isRecording ? (
-                    <>
-                      <MicOff className="h-4 w-4" /> Stop Recording
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-4 w-4 text-brand-600" />{' '}
-                      {isTranscribing ? 'Transcribing...' : 'Record Voice Answer'}
-                    </>
-                  )}
-                </button>
-              )}
-              <span className="text-[11px] text-slate-400">
-                {voiceEnabled
-                  ? 'Review or edit your transcribed text before submitting.'
-                  : 'Tip: Press Ctrl + Enter to submit quickly.'}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
+                <span>Tip: Press Ctrl + Enter to submit quickly, or switch to Real-Time Voice Call anytime.</span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || !answer.trim()}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" /> Submit Answer
+                  </>
+                )}
+              </button>
             </div>
-
-            <button
-              type="submit"
-              disabled={submitting || !answer.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Submitting...
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" /> Submit Answer
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+          </form>
+        )
       )}
     </div>
   );

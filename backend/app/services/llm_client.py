@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -412,11 +413,12 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
         self.timeout_seconds = timeout_seconds or settings.ollama_timeout_seconds
 
     PREFERRED_CLOUD_MODELS = [
-        "llama-3.3-70b-versatile",
         "llama-3.1-8b-instant",
-        "openai/gpt-oss-20b",
-        "qwen/qwen3.8-27b",
+        "llama-3.3-70b-versatile",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
         "qwen/qwen3-32b",
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b",
     ]
 
     async def list_available_models(self) -> List[str]:
@@ -517,41 +519,97 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "temperature": temperature,
-            "response_format": {"type": "json_object"},
-        }
+
         try:
-            async with httpx.AsyncClient(timeout=float(self.timeout_seconds)) as client:
-                resp = await client.post(
-                    f"{self.api_base}/chat/completions", json=payload, headers=headers
-                )
-                if resp.status_code == 400 and "response_format" in resp.text:
-                    payload.pop("response_format", None)
+            available = await self.list_available_models()
+        except LLMError:
+            raise
+        except Exception:
+            available = []
+
+        # Build candidate fallback chain so 429 rate-limits or 404 model_not_found rotate seamlessly
+        candidates: List[str] = [model]
+        for fallback in self.PREFERRED_CLOUD_MODELS + available:
+            if fallback and fallback not in candidates and (not available or fallback in available):
+                candidates.append(fallback)
+        # Keep fallback attempts bounded
+        candidates = candidates[:4]
+
+        last_err_msg = ""
+        for idx, cand_model in enumerate(candidates):
+            payload: Dict[str, Any] = {
+                "model": cand_model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": temperature,
+                "max_tokens": 900,
+                "response_format": {"type": "json_object"},
+            }
+            try:
+                async with httpx.AsyncClient(timeout=float(self.timeout_seconds)) as client:
                     resp = await client.post(
                         f"{self.api_base}/chat/completions", json=payload, headers=headers
                     )
-                if resp.status_code >= 400:
-                    raise LLMError(
-                        code="CLOUD_LLM_HTTP_ERROR",
-                        message=f"Cloud LLM HTTP {resp.status_code}: {resp.text[:300]}",
-                        recovery_steps=["Verify LLM_API_KEY, LLM_MODEL, and rate limits."],
-                    )
-                data = resp.json()
-                return data["choices"][0]["message"]["content"]
-        except LLMError:
-            raise
-        except (httpx.ConnectError, httpx.TimeoutException) as exc:
-            raise OllamaUnavailableError(
-                code="CLOUD_LLM_UNREACHABLE",
-                message=f"Failed to reach cloud LLM endpoint {self.api_base}: {exc}",
-                recovery_steps=["Check internet connectivity and LLM_API_BASE."],
-            ) from exc
+                    if resp.status_code == 400 and "response_format" in resp.text:
+                        payload.pop("response_format", None)
+                        resp = await client.post(
+                            f"{self.api_base}/chat/completions", json=payload, headers=headers
+                        )
+
+                    if resp.status_code in {404, 413, 429}:
+                        last_err_msg = f"HTTP {resp.status_code} ({cand_model}): {resp.text[:250]}"
+                        logger.warning("Cloud LLM rotating away from %s: %s", cand_model, last_err_msg)
+                        if idx < len(candidates) - 1:
+                            continue
+                        if resp.status_code == 429:
+                            retry_after = resp.headers.get("retry-after", "3")
+                            try:
+                                wait_s = min(6.0, max(1.5, float(retry_after)))
+                            except ValueError:
+                                wait_s = 3.0
+                            await asyncio.sleep(wait_s)
+                            retry_resp = await client.post(
+                                f"{self.api_base}/chat/completions", json=payload, headers=headers
+                            )
+                            if retry_resp.status_code < 400:
+                                return retry_resp.json()["choices"][0]["message"]["content"]
+                        raise LLMError(
+                            code="CLOUD_LLM_RATE_LIMIT" if resp.status_code == 429 else "CLOUD_LLM_HTTP_ERROR",
+                            message=(
+                                "Free cloud AI rate limit reached temporarily. Wait a few seconds and submit again."
+                                if resp.status_code == 429
+                                else f"Cloud LLM {last_err_msg}"
+                            ),
+                            recovery_steps=[
+                                "Wait 5-10 seconds and click Submit again (Groq free tier resets every minute).",
+                                "Or select another model from the top-bar dropdown.",
+                            ],
+                        )
+
+                    if resp.status_code >= 400:
+                        raise LLMError(
+                            code="CLOUD_LLM_HTTP_ERROR",
+                            message=f"Cloud LLM HTTP {resp.status_code}: {resp.text[:300]}",
+                            recovery_steps=["Verify LLM_API_KEY, LLM_MODEL, and rate limits."],
+                        )
+                    data = resp.json()
+                    return data["choices"][0]["message"]["content"]
+            except LLMError:
+                raise
+            except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                raise OllamaUnavailableError(
+                    code="CLOUD_LLM_UNREACHABLE",
+                    message=f"Failed to reach cloud LLM endpoint {self.api_base}: {exc}",
+                    recovery_steps=["Check internet connectivity and LLM_API_BASE."],
+                ) from exc
+
+        raise LLMError(
+            code="CLOUD_LLM_HTTP_ERROR",
+            message=f"Cloud LLM failed across fallback models: {last_err_msg}",
+            recovery_steps=["Wait a few seconds and retry."],
+        )
 
     async def generate_json(
         self,
@@ -574,7 +632,8 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
         except Exception:
             pass
 
-        schema_hint = json.dumps(schema_model.model_json_schema(), indent=2)
+        # Compact JSON schema cuts ~40% of prompt tokens on Groq free tier
+        schema_hint = json.dumps(schema_model.model_json_schema(), separators=(",", ":"))
         current_prompt = (
             f"{user_prompt}\n\n"
             f"Respond ONLY with a valid JSON object matching this JSON schema:\n{schema_hint}"
