@@ -411,8 +411,47 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
         self.default_model = default_model or settings.llm_model
         self.timeout_seconds = timeout_seconds or settings.ollama_timeout_seconds
 
+    PREFERRED_CLOUD_MODELS = [
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
+        "qwen/qwen3-32b",
+    ]
+
+    async def list_available_models(self) -> List[str]:
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(f"{self.api_base}/models", headers=headers)
+            if resp.status_code in {401, 403}:
+                raise LLMError(
+                    code="INVALID_API_KEY",
+                    message=f"Cloud LLM rejected LLM_API_KEY (HTTP {resp.status_code}).",
+                    recovery_steps=["Verify LLM_API_KEY in Render Environment Variables."],
+                )
+            resp.raise_for_status()
+            raw_models = resp.json().get("data", [])
+            chat_models = []
+            for item in raw_models:
+                mid = str(item.get("id", "")).strip()
+                lower = mid.lower()
+                if not mid:
+                    continue
+                if any(skip in lower for skip in ("whisper", "prompt-guard", "guard", "tts", "safeguard")):
+                    continue
+                chat_models.append(mid)
+            return chat_models
+
+    def _pick_working_model(self, requested: str, available: List[str]) -> str:
+        if requested in available:
+            return requested
+        for pref in self.PREFERRED_CLOUD_MODELS:
+            if pref in available:
+                return pref
+        return available[0] if available else requested
+
     async def check_status(self, preferred_model: Optional[str] = None) -> OllamaStatusResponse:
-        model = preferred_model or self.default_model
+        model = (preferred_model or self.default_model).strip()
         if not self.api_key.strip():
             return OllamaStatusResponse(
                 ollama_reachable=False,
@@ -429,15 +468,34 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
                 ],
                 recommended_models=[],
             )
+        try:
+            available = await self.list_available_models()
+        except LLMError as exc:
+            return OllamaStatusResponse(
+                ollama_reachable=False,
+                base_url=self.api_base,
+                configured_model=model,
+                active_model=None,
+                model_available=False,
+                installed_models=[],
+                status_code=exc.code,
+                message=exc.message,
+                recovery_steps=exc.recovery_steps,
+                recommended_models=[],
+            )
+        except Exception:
+            available = [model]
+
+        active = self._pick_working_model(model, available)
         return OllamaStatusResponse(
             ollama_reachable=True,
             base_url=self.api_base,
             configured_model=model,
-            active_model=model,
-            model_available=True,
-            installed_models=[model],
+            active_model=active,
+            model_available=active == model,
+            installed_models=available or [active],
             status_code="READY",
-            message=f"Cloud AI ready using '{model}'.",
+            message=f"Cloud AI ready using '{active}'.",
             recovery_steps=[],
             recommended_models=[],
         )
@@ -504,7 +562,18 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
         temperature: float = 0.3,
         max_retries: int = 2,
     ) -> T:
-        active_model = model_name or self.default_model
+        requested = (model_name or self.default_model).strip()
+        active_model = requested
+        try:
+            available = await self.list_available_models()
+            if available and requested not in available:
+                active_model = self._pick_working_model(requested, available)
+                logger.info("Cloud model %s unavailable; auto-selected %s", requested, active_model)
+        except LLMError:
+            raise
+        except Exception:
+            pass
+
         schema_hint = json.dumps(schema_model.model_json_schema(), indent=2)
         current_prompt = (
             f"{user_prompt}\n\n"

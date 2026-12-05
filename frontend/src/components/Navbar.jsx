@@ -5,6 +5,10 @@ import { Bot, Cpu, History, PlusCircle, ShieldCheck } from 'lucide-react';
 export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
   const location = useLocation();
   const isReady = aiStatus?.ollama_reachable && aiStatus?.active_model;
+  const isLocal =
+    !aiStatus?.base_url ||
+    aiStatus.base_url.includes('127.0.0.1') ||
+    aiStatus.base_url.includes('localhost');
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -19,7 +23,7 @@ export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
                 INTERVIEWMATE AI
               </span>
               <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200 sm:inline-flex items-center gap-1">
-                <ShieldCheck className="h-3 w-3" /> 100% Local
+                <ShieldCheck className="h-3 w-3" /> {isLocal ? '100% Local' : 'Cloud AI'}
               </span>
             </div>
             <p className="text-xs text-slate-500">Your Personal AI Interview Coach</p>
@@ -30,7 +34,7 @@ export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
           <button
             type="button"
             onClick={onRefreshAi}
-            title="Refresh local Ollama status"
+            title="Refresh AI engine status"
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ring-1 transition ${
               isReady
                 ? 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100'
@@ -39,7 +43,9 @@ export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
           >
             <Cpu className="h-3.5 w-3.5" />
             <span className="hidden md:inline">
-              {isReady ? `Ollama: ${aiStatus.active_model}` : 'Local AI Setup Needed'}
+              {isReady
+                ? `${isLocal ? 'Ollama' : 'AI'}: ${aiStatus.active_model}`
+                : 'AI Setup Needed'}
             </span>
             <span className="md:hidden">{isReady ? 'AI Ready' : 'AI Offline'}</span>
           </button>
