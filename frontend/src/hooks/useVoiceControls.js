@@ -29,8 +29,8 @@ function pickNaturalEnglishVoice() {
  * - Live STT via Web Speech API SpeechRecognition (+ optional backend faster-whisper)
  * - Hands-free silence detection for real-time back-and-forth talking
  */
-export function useVoiceControls() {
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
+export function useVoiceControls(initialVoiceEnabled = true) {
+  const [voiceEnabled, setVoiceEnabled] = useState(initialVoiceEnabled);
   const [autoSendOnPause, setAutoSendOnPause] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isRecording, setIsRecording] = useState(false);

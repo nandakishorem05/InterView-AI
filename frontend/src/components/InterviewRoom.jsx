@@ -36,7 +36,7 @@ export default function InterviewRoom({
   onViewReport,
 }) {
   const [answer, setAnswer] = useState('');
-  const [answerMode, setAnswerMode] = useState('text');
+  const [answerMode, setAnswerMode] = useState('voice');
   const [submitting, setSubmitting] = useState(false);
   const [ending, setEnding] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
@@ -61,7 +61,7 @@ export default function InterviewRoom({
     stopSpeaking,
     startRecording,
     stopRecording,
-  } = useVoiceControls();
+  } = useVoiceControls(true);
 
   const turns = interviewState?.turns || [];
   const isCompleted = interviewState?.is_completed || interviewState?.status === 'completed';
@@ -428,12 +428,21 @@ export default function InterviewRoom({
         </div>
       )}
 
-      {/* CONVERSATION TRANSCRIPT HISTORY */}
-      <div
-        className={`${
-          voiceEnabled && !isCompleted ? 'h-[260px]' : 'h-[460px]'
-        } overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4 sm:p-6`}
-      >
+      {/* CONVERSATION TRANSCRIPT HISTORY (UNDER THE CALL STAGE) */}
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-6">
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
+            Interview Chat &amp; Live Transcript
+          </span>
+          <span className="text-[11px] text-slate-400">
+            {turns.length} message(s)
+          </span>
+        </div>
+        <div
+          className={`${
+            voiceEnabled && !isCompleted ? 'h-[300px]' : 'h-[440px]'
+          } overflow-y-auto p-4 space-y-4 sm:p-6`}
+        >
         {turns.map((turn) => (
           <div key={turn.turn_index} className="space-y-3">
             {/* AI Interviewer Message */}
@@ -490,6 +499,7 @@ export default function InterviewRoom({
           </div>
         )}
         <div ref={chatBottomRef} />
+        </div>
       </div>
 
       {/* CHAT COMPOSER OR FINAL REPORT ACTION */}
