@@ -549,7 +549,7 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": temperature,
-                "max_tokens": 900,
+                "max_tokens": 2500,
                 "response_format": {"type": "json_object"},
             }
             try:
@@ -557,13 +557,22 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
                     resp = await client.post(
                         f"{self.api_base}/chat/completions", json=payload, headers=headers
                     )
-                    if resp.status_code == 400 and "response_format" in resp.text:
+                    if resp.status_code == 400 and any(
+                        kw in resp.text
+                        for kw in (
+                            "response_format",
+                            "json_validate_failed",
+                            "failed_generation",
+                            "max completion tokens",
+                        )
+                    ):
                         payload.pop("response_format", None)
+                        payload["max_tokens"] = 3200
                         resp = await client.post(
                             f"{self.api_base}/chat/completions", json=payload, headers=headers
                         )
 
-                    if resp.status_code in {404, 413, 429}:
+                    if resp.status_code in {400, 404, 413, 429}:
                         last_err_msg = f"HTTP {resp.status_code} ({cand_model}): {resp.text[:250]}"
                         logger.warning("Cloud LLM rotating away from %s: %s", cand_model, last_err_msg)
                         if idx < len(candidates) - 1:
