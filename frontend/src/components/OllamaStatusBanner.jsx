@@ -1,12 +1,21 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw, Terminal } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Terminal, X } from 'lucide-react';
 
-export default function OllamaStatusBanner({ aiStatus, loading, onRefresh, selectedModel, onSelectModel }) {
+export default function OllamaStatusBanner({
+  aiStatus,
+  loading,
+  showWhenReady = false,
+  onClose,
+  onRefresh,
+  selectedModel,
+  onSelectModel,
+}) {
   if (!aiStatus) return null;
 
   const isHealthy = aiStatus.ollama_reachable && aiStatus.active_model;
 
   if (isHealthy && aiStatus.status_code === 'READY') {
+    if (!showWhenReady) return null;
     return (
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-sm text-emerald-900">
         <div className="flex items-center gap-2">
@@ -38,6 +47,16 @@ export default function OllamaStatusBanner({ aiStatus, loading, onRefresh, selec
             <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              title="Hide panel"
+              className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
     );

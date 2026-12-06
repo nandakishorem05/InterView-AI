@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Cpu, PlusCircle, ShieldCheck } from 'lucide-react';
+import { Bot, ChevronDown, Cpu, PlusCircle, ShieldCheck } from 'lucide-react';
 
-export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
+export default function Navbar({ aiStatus, showAiPanel, onToggleAiPanel, onNewSession }) {
   const isReady = aiStatus?.ollama_reachable && aiStatus?.active_model;
   const isLocal =
     !aiStatus?.base_url ||
@@ -32,8 +32,8 @@ export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
         <nav className="flex items-center gap-1.5 sm:gap-3">
           <button
             type="button"
-            onClick={onRefreshAi}
-            title="Refresh AI engine status"
+            onClick={onToggleAiPanel}
+            title="Switch AI model or check status"
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ring-1 transition ${
               isReady
                 ? 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100'
@@ -47,6 +47,9 @@ export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
                 : 'AI Setup Needed'}
             </span>
             <span className="md:hidden">{isReady ? 'AI Ready' : 'AI Offline'}</span>
+            <ChevronDown
+              className={`h-3 w-3 transition-transform ${showAiPanel ? 'rotate-180' : ''}`}
+            />
           </button>
 
           <button
