@@ -8,7 +8,6 @@ import {
   Loader2,
   Play,
   Settings2,
-  Sparkles,
   Target,
   XCircle,
 } from 'lucide-react';
@@ -327,6 +326,7 @@ export default function AnalysisStep({
               onChange={(e) => setConfig({ ...config, duration_minutes: Number(e.target.value) })}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
             >
+              <option value={5}>5 Minutes (Quick)</option>
               <option value={10}>10 Minutes</option>
               <option value={20}>20 Minutes</option>
               <option value={30}>30 Minutes</option>
@@ -348,11 +348,7 @@ export default function AnalysisStep({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-          <p className="flex items-center gap-1.5 text-xs text-slate-500">
-            <Sparkles className="h-4 w-4 text-brand-500" />
-            Questions adapt dynamically to your answers—expect natural follow-ups!
-          </p>
+        <div className="mt-6 flex items-center justify-end border-t border-slate-100 pt-4">
           <button
             type="button"
             disabled={starting}

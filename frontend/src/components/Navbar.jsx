@@ -1,9 +1,8 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Bot, Cpu, History, PlusCircle, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bot, Cpu, PlusCircle, ShieldCheck } from 'lucide-react';
 
 export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
-  const location = useLocation();
   const isReady = aiStatus?.ollama_reachable && aiStatus?.active_model;
   const isLocal =
     !aiStatus?.base_url ||
@@ -49,18 +48,6 @@ export default function Navbar({ aiStatus, onRefreshAi, onNewSession }) {
             </span>
             <span className="md:hidden">{isReady ? 'AI Ready' : 'AI Offline'}</span>
           </button>
-
-          <Link
-            to="/history"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              location.pathname === '/history'
-                ? 'bg-brand-50 text-brand-700'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <History className="h-4 w-4" />
-            <span className="hidden sm:inline">Sessions</span>
-          </Link>
 
           <button
             type="button"
