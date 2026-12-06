@@ -24,13 +24,16 @@ JD_PARSER_SYSTEM_PROMPT = """You are an expert hiring manager and job descriptio
 First validate whether the input is a genuine job description or a real job title / career role, then extract structured requirements.
 
 RULES:
-1. VALIDATION FIRST: Check if the input actually describes a real job role, position, or job description.
-   - If it is a random unrelated word, food/object noun, greeting, or gibberish (e.g., "milk", "apple", "hello", "12345", "asdf") with no connection to a job role or hiring requirements, set:
-     "is_valid_job_description": false
-     "rejection_reason": "Briefly explain why this is not a valid job title or job description."
-   - If it IS a real job title, acronym, or job description (e.g., "MERN Stack Developer", "QA", "HR", "Junior Data Scientist"), set "is_valid_job_description": true and "rejection_reason": "".
+1. VALIDATION FIRST: Check if the input actually describes a real job role, occupation, or job description.
+   - Random everyday nouns, animals, foods, greetings, names, or gibberish (e.g., "milk", "cow", "apple", "hello", "12345", "asdf") are NEVER job titles. For these, you MUST set:
+     "is_valid_job_description": false,
+     "rejection_reason": "'<input>' is not a valid job title or job description.",
+     "required_skills": [],
+     "responsibilities": []
+   - Valid examples where "is_valid_job_description": true:
+     "MERN Stack Developer", "Junior Data Scientist", "Accountant", "HR", "QA Engineer", or a full job description.
 2. If a full job description is provided, extract information supported by the text.
-3. If ONLY a short valid job title or brief role name is provided (e.g., "MERN Stack Developer", "Junior Data Scientist"), expand standard industry-baseline required_skills, preferred_skills, responsibilities, technical_requirements, tools_and_technologies, role_level, and a concise summary for that role.
+3. If ONLY a short valid job title or brief role name is provided, expand standard industry-baseline required_skills (at least 4 skills), preferred_skills, responsibilities (at least 2), technical_requirements, tools_and_technologies, role_level, and summary for that role.
 4. Separate required skills from preferred/nice-to-have skills accurately.
 5. Return ONLY valid JSON matching the requested schema."""
 

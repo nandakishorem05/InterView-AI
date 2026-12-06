@@ -83,12 +83,11 @@ async def parse_job_description(
     if is_short_title:
         user_prompt = (
             f"Candidate entered short text: '{bounded_jd}'.\n"
-            "STEP 1: Decide if this is actually a real job title or career role.\n"
-            "If it is NOT a real job title/role (for example random words like 'milk', 'apple', 'hello', 'test', or gibberish), "
-            "you MUST set is_valid_job_description=false and explain why in rejection_reason.\n"
-            "STEP 2: Only if it IS a valid job title/role, set is_valid_job_description=true and generate a realistic "
-            "entry-to-mid level requirement profile (required_skills, preferred_skills, tools_and_technologies, "
-            "responsibilities, technical_requirements, and summary).\n"
+            "STEP 1: Decide if this is actually a real job title or occupation.\n"
+            "If it is NOT a real job title (for example everyday nouns/animals/food like 'milk', 'cow', 'apple', 'chair', 'hello', 'test', or gibberish), "
+            "you MUST set is_valid_job_description=false, required_skills=[], and explain why in rejection_reason.\n"
+            "STEP 2: Only if it IS a genuine job title/role, set is_valid_job_description=true and generate at least 4 required_skills, "
+            "2 responsibilities, preferred_skills, tools_and_technologies, technical_requirements, and summary.\n"
             + (
                 f"Include relevant core stack skills such as: {', '.join(baseline_skills)}.\n"
                 if baseline_skills
@@ -107,10 +106,12 @@ async def parse_job_description(
         user_prompt=user_prompt,
         schema_model=ParsedJobDescription,
         model_name=model_name,
-        temperature=0.1,
+        temperature=0.0,
     )
 
-    if not parsed.is_valid_job_description:
+    if not parsed.is_valid_job_description or (
+        is_short_title and not baseline_skills and len(parsed.required_skills) < 2
+    ):
         raise JobDescriptionError(
             code="INVALID_JOB_DESCRIPTION",
             message=parsed.rejection_reason
