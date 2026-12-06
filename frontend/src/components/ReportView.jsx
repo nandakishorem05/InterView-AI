@@ -61,8 +61,8 @@ export default function ReportView({ report, onStartNew }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-2xl bg-brand-50 px-5 py-3 text-center ring-1 ring-brand-200">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="w-full rounded-2xl bg-brand-50 px-5 py-3 text-center ring-1 ring-brand-200 sm:w-auto">
               <div className="text-[11px] font-bold uppercase text-brand-700">Overall Score</div>
               <div className="text-3xl font-black text-brand-700">
                 {report.overall_score}
@@ -74,7 +74,7 @@ export default function ReportView({ report, onStartNew }) {
               href={interviewApi.getReportPdfUrl(report.session_id)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 sm:w-auto"
             >
               <Download className="h-4 w-4" /> Download PDF Report
             </a>
@@ -82,7 +82,7 @@ export default function ReportView({ report, onStartNew }) {
             <button
               type="button"
               onClick={onStartNew}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto"
             >
               <RotateCcw className="h-4 w-4" /> New Practice
             </button>

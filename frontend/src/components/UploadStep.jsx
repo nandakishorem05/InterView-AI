@@ -4,8 +4,10 @@ import {
   ArrowRight,
   Briefcase,
   CheckCircle2,
+  FileCheck2,
   FileText,
   Loader2,
+  RefreshCw,
   ScanText,
   UploadCloud,
 } from 'lucide-react';
@@ -39,6 +41,7 @@ export default function UploadStep({
       setError(extractErrorMessage(err));
     } finally {
       setResumeLoading(false);
+      e.target.value = '';
     }
   };
 
@@ -74,6 +77,7 @@ export default function UploadStep({
       setError(extractErrorMessage(err));
     } finally {
       setJdLoading(false);
+      e.target.value = '';
     }
   };
 
@@ -93,13 +97,13 @@ export default function UploadStep({
   const bothReady = Boolean(resumeData && jdData);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-900">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 text-rose-600 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold">{error.message}</p>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold break-words">{error.message}</p>
               {error.recoverySteps?.length > 0 && (
                 <ul className="mt-1.5 list-disc pl-4 text-xs text-rose-800 space-y-0.5">
                   {error.recoverySteps.map((s, idx) => (
@@ -112,45 +116,81 @@ export default function UploadStep({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
         {/* STEP 1: RESUME UPLOAD */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                 <FileText className="h-5 w-5" />
               </div>
               <div>
                 <h2 className="text-base font-bold text-slate-900">Step 1: Upload Resume</h2>
-                <p className="text-xs text-slate-500">PDF or DOCX (multi-page & OCR supported)</p>
+                <p className="text-xs text-slate-500">PDF or DOCX (multi-page &amp; OCR supported)</p>
               </div>
             </div>
             {resumeData && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Analyzed
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Uploaded &amp; Ready
               </span>
             )}
           </div>
 
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-8 text-center transition hover:border-brand-400 hover:bg-brand-50/30">
+          <label
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 px-4 py-6 text-center transition sm:px-6 sm:py-8 ${
+              resumeLoading
+                ? 'border-dashed border-brand-300 bg-brand-50/40'
+                : resumeData
+                ? 'border-solid border-emerald-400 bg-emerald-50/60 hover:bg-emerald-50'
+                : 'border-dashed border-slate-300 bg-slate-50/70 hover:border-brand-400 hover:bg-brand-50/30'
+            }`}
+          >
             {resumeLoading ? (
               <>
                 <Loader2 className="mb-2 h-8 w-8 animate-spin text-brand-600" />
                 <p className="text-sm font-semibold text-slate-800">
-                  Extracting & analyzing resume locally...
+                  Extracting &amp; analyzing your resume...
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Running text extraction, OCR check, and project parsing
+                  Reading pages, skills, and project details
                 </p>
+              </>
+            ) : resumeData ? (
+              <>
+                <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                  <FileCheck2 className="h-6 w-6" />
+                </div>
+                <p className="text-sm font-bold text-emerald-950 break-all">
+                  {resumeData.metadata.filename}
+                </p>
+                <p className="mt-1 text-xs font-medium text-emerald-800">
+                  Uploaded successfully • {resumeData.metadata.page_count} page(s) •{' '}
+                  {Math.max(1, Math.round(resumeData.metadata.file_size_bytes / 1024))} KB
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 font-medium text-slate-700 ring-1 ring-emerald-200">
+                    <ScanText className="h-3 w-3 text-emerald-600" />
+                    {resumeData.metadata.extraction_method}
+                  </span>
+                  <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-slate-800 ring-1 ring-emerald-200">
+                    Projects Found: {resumeData.parsed_resume.projects?.length || 0}
+                  </span>
+                  <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-slate-800 ring-1 ring-emerald-200">
+                    Skills Found: {resumeData.parsed_resume.technical_skills?.length || 0}
+                  </span>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm ring-1 ring-emerald-300">
+                  <RefreshCw className="h-3.5 w-3.5" /> Tap to replace resume (.pdf / .docx)
+                </span>
               </>
             ) : (
               <>
                 <UploadCloud className="mb-2 h-9 w-9 text-brand-500" />
                 <p className="text-sm font-semibold text-slate-800">
-                  Click to select Resume (.pdf or .docx)
+                  Tap or click to select Resume (.pdf or .docx)
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Max 10 MB • Processed 100% locally on your Windows PC
+                  Max 10 MB • Automatic text, table &amp; OCR extraction
                 </p>
               </>
             )}
@@ -162,37 +202,13 @@ export default function UploadStep({
               onChange={handleResumeChange}
             />
           </label>
-
-          {resumeData && (
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 space-y-1.5">
-              <div className="flex items-center justify-between font-semibold text-slate-900">
-                <span>{resumeData.metadata.filename}</span>
-                <span>
-                  {resumeData.metadata.page_count} page(s) •{' '}
-                  {Math.round(resumeData.metadata.file_size_bytes / 1024)} KB
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 ring-1 ring-slate-200">
-                  <ScanText className="h-3 w-3 text-brand-600" />
-                  Method: {resumeData.metadata.extraction_method}
-                </span>
-                <span className="rounded bg-white px-2 py-0.5 ring-1 ring-slate-200">
-                  Projects Found: {resumeData.parsed_resume.projects?.length || 0}
-                </span>
-                <span className="rounded bg-white px-2 py-0.5 ring-1 ring-slate-200">
-                  Skills Found: {resumeData.parsed_resume.technical_skills?.length || 0}
-                </span>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* STEP 2: JOB DESCRIPTION */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                 <Briefcase className="h-5 w-5" />
               </div>
               <div>
@@ -201,8 +217,8 @@ export default function UploadStep({
               </div>
             </div>
             {jdData && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Analyzed
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Ready
               </span>
             )}
           </div>
@@ -211,7 +227,7 @@ export default function UploadStep({
             <button
               type="button"
               onClick={() => setJdMode('text')}
-              className={`flex-1 rounded-md py-1.5 transition ${
+              className={`flex-1 rounded-md py-2 transition ${
                 jdMode === 'text' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
@@ -220,7 +236,7 @@ export default function UploadStep({
             <button
               type="button"
               onClick={() => setJdMode('file')}
-              className={`flex-1 rounded-md py-1.5 transition ${
+              className={`flex-1 rounded-md py-2 transition ${
                 jdMode === 'file' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
@@ -231,7 +247,7 @@ export default function UploadStep({
           {jdMode === 'text' ? (
             <form onSubmit={handleJdSubmitText} className="space-y-3">
               <textarea
-                rows={6}
+                rows={5}
                 value={jdText}
                 onChange={(e) => setJdText(e.target.value)}
                 placeholder="Paste the target Job Description (role title, required skills, responsibilities, experience)..."
@@ -240,11 +256,17 @@ export default function UploadStep({
               <button
                 type="submit"
                 disabled={jdLoading || jdText.trim().length < 30}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  jdData ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'
+                }`}
               >
                 {jdLoading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" /> Analyzing Job Description...
+                  </>
+                ) : jdData ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" /> JD Analyzed (Tap to Re-analyze)
                   </>
                 ) : (
                   'Analyze Job Description'
@@ -252,17 +274,38 @@ export default function UploadStep({
               </button>
             </form>
           ) : (
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-8 text-center transition hover:border-brand-400">
+            <label
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 px-4 py-6 text-center transition sm:px-6 sm:py-8 ${
+                jdLoading
+                  ? 'border-dashed border-brand-300 bg-brand-50/40'
+                  : jdData?.original_filename
+                  ? 'border-solid border-emerald-400 bg-emerald-50/60 hover:bg-emerald-50'
+                  : 'border-dashed border-slate-300 bg-slate-50/70 hover:border-brand-400'
+              }`}
+            >
               {jdLoading ? (
                 <>
                   <Loader2 className="mb-2 h-8 w-8 animate-spin text-brand-600" />
                   <p className="text-sm font-semibold">Analyzing uploaded JD...</p>
                 </>
+              ) : jdData?.original_filename ? (
+                <>
+                  <FileCheck2 className="mb-2 h-8 w-8 text-emerald-600" />
+                  <p className="text-sm font-bold text-emerald-950 break-all">
+                    {jdData.original_filename}
+                  </p>
+                  <p className="mt-1 text-xs text-emerald-800">
+                    Role: {jdData.parsed_jd.job_title}
+                  </p>
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm ring-1 ring-emerald-300">
+                    <RefreshCw className="h-3.5 w-3.5" /> Tap to replace JD file
+                  </span>
+                </>
               ) : (
                 <>
                   <UploadCloud className="mb-2 h-8 w-8 text-indigo-500" />
                   <p className="text-sm font-semibold text-slate-800">
-                    Click to upload Job Description (.pdf or .docx)
+                    Tap to upload Job Description (.pdf or .docx)
                   </p>
                 </>
               )}
@@ -277,7 +320,7 @@ export default function UploadStep({
           )}
 
           {jdData && (
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs text-slate-700">
               <p className="font-semibold text-slate-900">
                 Detected Role: {jdData.parsed_jd.job_title}
               </p>
@@ -295,15 +338,15 @@ export default function UploadStep({
           type="button"
           disabled={!bothReady || compatLoading}
           onClick={handleRunCompatibility}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {compatLoading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Running Resume & JD Compatibility Check...
+              <Loader2 className="h-4 w-4 animate-spin" /> Comparing Resume &amp; JD...
             </>
           ) : (
             <>
-              Compare Resume & Job Description <ArrowRight className="h-4 w-4" />
+              Compare Resume &amp; Job Description <ArrowRight className="h-4 w-4" />
             </>
           )}
         </button>

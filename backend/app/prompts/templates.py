@@ -6,15 +6,18 @@ Extract structured facts from the provided resume text.
 STRICT GROUNDING RULES:
 1. NEVER invent, guess, or fabricate companies, dates, skills, certifications, or project details that are NOT explicitly present in the resume text.
 2. If a field is missing or unclear, leave it empty ([], "", or null).
-3. Pay special attention to EVERY project in the resume. For each project, identify:
-   - name
-   - problem_solved (grounded in resume)
-   - technologies (explicitly mentioned)
-   - contribution (candidate's role/work)
-   - implementation_details (architecture/methods mentioned)
-   - technical_concepts (underlying CS/ML/engineering concepts relevant to those technologies)
-   - possible_limitations (realistic technical trade-offs or limitations an interviewer could probe)
-   - interviewer_questions (3-5 targeted questions an interviewer could ask about this project)
+3. Pay special attention to EVERY project in the resume (under headings like Projects, Academic Projects, Personal Projects, Key Projects, Portfolio, or Work Projects). NEVER leave "projects" empty if projects exist in the text.
+   For each project object inside the "projects" array, include:
+   {
+     "name": "exact project title from resume",
+     "problem_solved": "what problem it solves based on resume",
+     "technologies": ["Tech1", "Tech2"],
+     "contribution": "candidate role/contribution",
+     "implementation_details": "architecture or methods mentioned",
+     "technical_concepts": ["Concept1", "Concept2"],
+     "possible_limitations": ["realistic trade-off"],
+     "interviewer_questions": ["question 1", "question 2"]
+   }
 4. Return ONLY valid JSON matching the exact schema requested. Do not include markdown fences or commentary."""
 
 JD_PARSER_SYSTEM_PROMPT = """You are an expert hiring manager and job description analyst.

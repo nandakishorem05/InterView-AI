@@ -308,7 +308,7 @@ export default function InterviewRoom({
 
       {/* REAL-TIME VOICE CALL STAGE */}
       {voiceEnabled && !isCompleted && (
-        <div className="rounded-2xl border border-brand-200 bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-6 text-white shadow-md">
+        <div className="rounded-2xl border border-brand-200 bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-4 text-white shadow-md sm:p-6">
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="relative flex items-center justify-center">
               {(isSpeaking || isRecording) && (
@@ -448,17 +448,17 @@ export default function InterviewRoom({
         <div
           ref={chatContainerRef}
           className={`${
-            voiceEnabled && !isCompleted ? 'h-[300px]' : 'h-[440px]'
-          } overflow-y-auto p-4 space-y-4 sm:p-6`}
+            voiceEnabled && !isCompleted ? 'h-[250px] sm:h-[300px]' : 'h-[380px] sm:h-[440px]'
+          } overflow-y-auto p-3 space-y-4 sm:p-6`}
         >
         {turns.map((turn) => (
           <div key={turn.turn_index} className="space-y-3">
             {/* AI Interviewer Message */}
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
-                <Bot className="h-5 w-5" />
+            <div className="flex items-start gap-2.5 sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white sm:h-9 sm:w-9">
+                <Bot className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
-              <div className="max-w-3xl rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800">
+              <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 sm:max-w-3xl sm:px-4 sm:py-3">
                 <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   <span className="text-brand-700">INTERVIEWMATE AI</span>
                   <span className="rounded bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200">
@@ -485,15 +485,15 @@ export default function InterviewRoom({
 
             {/* Candidate Answer */}
             {turn.candidate_answer && (
-              <div className="flex items-start justify-end gap-3">
-                <div className="max-w-3xl rounded-2xl rounded-tr-sm bg-brand-600 px-4 py-3 text-sm text-white shadow-sm">
+              <div className="flex items-start justify-end gap-2.5 sm:gap-3">
+                <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-brand-600 px-3.5 py-2.5 text-sm text-white shadow-sm sm:max-w-3xl sm:px-4 sm:py-3">
                   <div className="mb-1 flex items-center justify-end gap-2 text-[11px] text-brand-100">
                     <span>You ({turn.answer_mode})</span>
                   </div>
                   <p className="whitespace-pre-line leading-relaxed">{turn.candidate_answer}</p>
                 </div>
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-white">
-                  <User className="h-5 w-5" />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-white sm:h-9 sm:w-9">
+                  <User className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
               </div>
             )}
