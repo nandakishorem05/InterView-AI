@@ -50,6 +50,8 @@ class ParsedResume(BaseModel):
 
 
 class ParsedJobDescription(BaseModel):
+    is_valid_job_description: bool = True
+    rejection_reason: str = ""
     job_title: str = "Target Role"
     required_skills: List[str] = Field(default_factory=list)
     preferred_skills: List[str] = Field(default_factory=list)

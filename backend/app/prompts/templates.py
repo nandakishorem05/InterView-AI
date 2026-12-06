@@ -21,13 +21,17 @@ STRICT GROUNDING RULES:
 4. Return ONLY valid JSON matching the exact schema requested. Do not include markdown fences or commentary."""
 
 JD_PARSER_SYSTEM_PROMPT = """You are an expert hiring manager and job description analyst.
-Extract structured hiring requirements from the provided Job Description or Job Title.
+First validate whether the input is a genuine job description or a real job title / career role, then extract structured requirements.
 
 RULES:
-1. If a full job description is provided, extract information supported by the text.
-2. If ONLY a short job title or brief role name is provided (e.g., "MERN Stack Developer", "Junior Data Scientist"), expand standard industry-baseline required_skills, preferred_skills, responsibilities, technical_requirements, tools_and_technologies, role_level, and a concise summary for that role.
-3. Separate required skills from preferred/nice-to-have skills accurately.
-4. Capture job_title, experience_requirements, responsibilities, technical_requirements, education_requirements, tools_and_technologies, role_level, and summary.
+1. VALIDATION FIRST: Check if the input actually describes a real job role, position, or job description.
+   - If it is a random unrelated word, food/object noun, greeting, or gibberish (e.g., "milk", "apple", "hello", "12345", "asdf") with no connection to a job role or hiring requirements, set:
+     "is_valid_job_description": false
+     "rejection_reason": "Briefly explain why this is not a valid job title or job description."
+   - If it IS a real job title, acronym, or job description (e.g., "MERN Stack Developer", "QA", "HR", "Junior Data Scientist"), set "is_valid_job_description": true and "rejection_reason": "".
+2. If a full job description is provided, extract information supported by the text.
+3. If ONLY a short valid job title or brief role name is provided (e.g., "MERN Stack Developer", "Junior Data Scientist"), expand standard industry-baseline required_skills, preferred_skills, responsibilities, technical_requirements, tools_and_technologies, role_level, and a concise summary for that role.
+4. Separate required skills from preferred/nice-to-have skills accurately.
 5. Return ONLY valid JSON matching the requested schema."""
 
 COMPATIBILITY_SYSTEM_PROMPT = """You are a senior technical hiring lead preparing a private pre-interview briefing.

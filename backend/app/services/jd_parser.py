@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Optional
 
 from app.config import settings
@@ -55,6 +56,12 @@ def validate_jd_text(raw_text: str) -> str:
             message="Please enter a job title, paste a job description, or upload a JD file/image.",
             recovery_steps=["Type at least a target job title (e.g., 'MERN Stack Developer') or upload a JD file/image."],
         )
+    if not re.search(r"[A-Za-z]{2,}", cleaned):
+        raise JobDescriptionError(
+            code="INVALID_JOB_DESCRIPTION",
+            message="This input does not look like a valid job title or job description.",
+            recovery_steps=["Enter a real role (e.g., 'MERN Stack Developer') or paste a complete job description."],
+        )
     if len(cleaned) > settings.max_jd_text_length:
         cleaned = cleaned[: settings.max_jd_text_length]
     return cleaned
@@ -75,10 +82,13 @@ async def parse_job_description(
 
     if is_short_title:
         user_prompt = (
-            f"The candidate entered ONLY a brief job title / target role: '{bounded_jd}'.\n"
-            "Generate a realistic, standard entry-to-mid level requirement profile for this role, "
-            "listing the core required_skills, preferred_skills, tools_and_technologies, "
-            "responsibilities, technical_requirements, and summary.\n"
+            f"Candidate entered short text: '{bounded_jd}'.\n"
+            "STEP 1: Decide if this is actually a real job title or career role.\n"
+            "If it is NOT a real job title/role (for example random words like 'milk', 'apple', 'hello', 'test', or gibberish), "
+            "you MUST set is_valid_job_description=false and explain why in rejection_reason.\n"
+            "STEP 2: Only if it IS a valid job title/role, set is_valid_job_description=true and generate a realistic "
+            "entry-to-mid level requirement profile (required_skills, preferred_skills, tools_and_technologies, "
+            "responsibilities, technical_requirements, and summary).\n"
             + (
                 f"Include relevant core stack skills such as: {', '.join(baseline_skills)}.\n"
                 if baseline_skills
@@ -87,7 +97,8 @@ async def parse_job_description(
         )
     else:
         user_prompt = (
-            "Analyze the following Job Description and extract its structured requirements.\n\n"
+            "Validate that the text below is a genuine job description (if it is completely unrelated spam/gibberish, "
+            "set is_valid_job_description=false with rejection_reason) and extract its structured requirements.\n\n"
             f"JOB DESCRIPTION:\n{bounded_jd}"
         )
 
@@ -96,8 +107,18 @@ async def parse_job_description(
         user_prompt=user_prompt,
         schema_model=ParsedJobDescription,
         model_name=model_name,
-        temperature=0.15,
+        temperature=0.1,
     )
+
+    if not parsed.is_valid_job_description:
+        raise JobDescriptionError(
+            code="INVALID_JOB_DESCRIPTION",
+            message=parsed.rejection_reason
+            or f"'{bounded_jd[:60]}' does not appear to be a valid job title or job description.",
+            recovery_steps=[
+                "Enter a real job title (e.g., 'MERN Stack Developer', 'Data Scientist'), paste a job description, or upload a JD file/image."
+            ],
+        )
 
     if is_short_title and (not parsed.job_title or parsed.job_title == "Target Role"):
         parsed.job_title = cleaned.title()

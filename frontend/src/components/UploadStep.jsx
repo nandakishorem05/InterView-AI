@@ -28,6 +28,7 @@ export default function UploadStep({
   const [jdMode, setJdMode] = useState('text'); // 'text' | 'file'
   const [jdText, setJdText] = useState(jdData?.raw_text || '');
   const [error, setError] = useState(null);
+  const [jdError, setJdError] = useState(null);
 
   const handleResumeChange = async (e) => {
     const file = e.target.files?.[0];
@@ -48,6 +49,7 @@ export default function UploadStep({
   const handleJdSubmitText = async (e) => {
     e.preventDefault();
     setError(null);
+    setJdError(null);
     setJdLoading(true);
     try {
       const res = await interviewApi.uploadJobDescription(sessionId, {
@@ -56,7 +58,8 @@ export default function UploadStep({
       });
       onJdUploaded({ ...res, raw_text: jdText });
     } catch (err) {
-      setError(extractErrorMessage(err));
+      onJdUploaded(null);
+      setJdError(extractErrorMessage(err));
     } finally {
       setJdLoading(false);
     }
@@ -66,6 +69,7 @@ export default function UploadStep({
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
+    setJdError(null);
     setJdLoading(true);
     try {
       const res = await interviewApi.uploadJobDescription(sessionId, {
@@ -74,7 +78,8 @@ export default function UploadStep({
       });
       onJdUploaded(res);
     } catch (err) {
-      setError(extractErrorMessage(err));
+      onJdUploaded(null);
+      setJdError(extractErrorMessage(err));
     } finally {
       setJdLoading(false);
       e.target.value = '';
@@ -320,6 +325,24 @@ export default function UploadStep({
                 onChange={handleJdFileChange}
               />
             </label>
+          )}
+
+          {jdError && (
+            <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <div>
+                  <p className="font-semibold">{jdError.message}</p>
+                  {jdError.recoverySteps?.length > 0 && (
+                    <ul className="mt-1 list-disc pl-4 text-rose-800">
+                      {jdError.recoverySteps.map((s, idx) => (
+                        <li key={idx}>{s}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
 
           {jdData && (
