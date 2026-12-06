@@ -56,6 +56,7 @@ async def generate_opening_turn(
     duration_minutes: int,
     llm_client: BaseLLMClient,
     model_name: Optional[str] = None,
+    local_greeting: Optional[str] = None,
 ) -> InterviewerLLMResponse:
     """Generate Turn 0: natural human greeting, process intro, and first tailored question."""
     first_topic = peek_next_blueprint_item(memory) or {
@@ -63,9 +64,11 @@ async def generate_opening_turn(
         "topic": "Introduction & Background",
         "seed_hint": "Greet candidate and ask a warm, relevant opening question.",
     }
+    greeting_phrase = (local_greeting or "Hello").strip()
 
     prompt_payload = {
         "turn_phase": "OPENING",
+        "time_appropriate_greeting": greeting_phrase,
         "interview_config": {
             "interview_type": interview_type,
             "interview_style": interview_style,
@@ -82,7 +85,7 @@ async def generate_opening_turn(
         "private_interviewer_brief": compatibility.private_interviewer_brief,
         "suggested_first_topic": first_topic,
         "instruction": (
-            "Greet the candidate warmly by name (if known), briefly explain that this is a "
+            f"Greet the candidate warmly using '{greeting_phrase}' by name (if known), briefly explain that this is a "
             f"{interview_type} practice interview (~{total_questions} questions, {duration_minutes} mins) "
             "with dynamic follow-ups, and smoothly ask ONE personalized opening question."
         ),

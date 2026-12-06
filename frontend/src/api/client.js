@@ -36,6 +36,14 @@ export function extractErrorMessage(err) {
   };
 }
 
+export function getLocalGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  if (hour >= 17 && hour < 22) return 'Good evening';
+  return 'Hello';
+}
+
 export const interviewApi = {
   getHealth: () => api.get('/health').then((r) => r.data),
   getAiStatus: (model) =>
@@ -80,7 +88,11 @@ export const interviewApi = {
     api.post(`/sessions/${sessionId}/configure`, config).then((r) => r.data),
 
   startInterview: (sessionId) =>
-    api.post(`/sessions/${sessionId}/start`).then((r) => r.data),
+    api
+      .post(`/sessions/${sessionId}/start`, null, {
+        params: { local_greeting: getLocalGreeting() },
+      })
+      .then((r) => r.data),
 
   submitAnswer: (sessionId, answer, answerMode = 'text') =>
     api

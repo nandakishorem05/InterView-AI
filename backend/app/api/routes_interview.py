@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -137,6 +138,7 @@ def configure_interview(
 @router.post("/{session_id}/start", response_model=InterviewStateResponse)
 async def start_interview(
     session_id: str,
+    local_greeting: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     llm_client: BaseLLMClient = Depends(get_llm_client),
 ):
@@ -199,6 +201,7 @@ async def start_interview(
             duration_minutes=session.duration_minutes,
             llm_client=llm_client,
             model_name=session.model_used,
+            local_greeting=local_greeting,
         )
     except LLMError as exc:
         _raise_llm_http(exc)
