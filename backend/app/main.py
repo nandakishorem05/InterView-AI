@@ -51,3 +51,9 @@ app.include_router(routes_interview.router)
 app.include_router(routes_reports.router)
 app.include_router(routes_sessions.router)
 app.include_router(routes_voice.router)
+
+
+@app.api_route("/", methods=["GET", "HEAD"], tags=["Health & Local AI"])
+def root_status():
+    """Root status endpoint supporting GET and HEAD uptime checks."""
+    return {"status": "ok", "app_name": settings.app_name, "tagline": settings.app_tagline}

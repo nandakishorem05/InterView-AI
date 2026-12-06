@@ -13,7 +13,7 @@ from app.services.llm_client import BaseLLMClient, get_llm_client
 router = APIRouter(prefix="/api/health", tags=["Health & Local AI"])
 
 
-@router.get("")
+@router.api_route("", methods=["GET", "HEAD"])
 def health_check():
     """Basic backend liveness check."""
     return {
@@ -24,7 +24,7 @@ def health_check():
     }
 
 
-@router.get("/keepalive")
+@router.api_route("/keepalive", methods=["GET", "HEAD"])
 def keepalive(db: Session = Depends(get_db)):
     """Lightweight backend + database ping to prevent free-tier Render/Supabase sleep."""
     db.execute(text("SELECT 1"))
