@@ -17,7 +17,6 @@ export default function App() {
   const [aiStatus, setAiStatus] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [selectedModel, setSelectedModel] = useState(null);
-  const [showAiPanel, setShowAiPanel] = useState(false);
 
   const [sessionId, setSessionId] = useState(null);
   const [step, setStep] = useState(1);
@@ -121,8 +120,13 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Navbar
         aiStatus={aiStatus}
-        showAiPanel={showAiPanel}
-        onToggleAiPanel={() => setShowAiPanel((prev) => !prev)}
+        aiLoading={aiLoading}
+        selectedModel={selectedModel}
+        onRefreshAi={() => refreshAi()}
+        onSelectModel={(m) => {
+          setSelectedModel(m);
+          refreshAi(m);
+        }}
         onNewSession={startFreshSession}
       />
 
@@ -130,8 +134,6 @@ export default function App() {
         <OllamaStatusBanner
           aiStatus={aiStatus}
           loading={aiLoading}
-          showWhenReady={showAiPanel}
-          onClose={() => setShowAiPanel(false)}
           onRefresh={() => refreshAi()}
           selectedModel={selectedModel}
           onSelectModel={(m) => {
