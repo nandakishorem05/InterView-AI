@@ -20,6 +20,8 @@ from app.config import settings
 
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+JD_ALLOWED_EXTENSIONS = ALLOWED_EXTENSIONS | IMAGE_EXTENSIONS
 PDF_MAGIC = b"%PDF"
 ZIP_MAGIC = b"PK\x03\x04"  # DOCX is an OpenXML ZIP container
 
@@ -53,15 +55,17 @@ def sanitize_filename(filename: str) -> str:
     return cleaned[:120] or "document"
 
 
-def validate_upload(filename: str, content: bytes) -> Tuple[str, str]:
+def validate_upload(filename: str, content: bytes, allow_images: bool = False) -> Tuple[str, str]:
     """Validate extension, file size, non-empty payload, and magic bytes."""
     safe_name = sanitize_filename(filename)
     ext = Path(safe_name).suffix.lower()
-    if ext not in ALLOWED_EXTENSIONS:
+    allowed = JD_ALLOWED_EXTENSIONS if allow_images else ALLOWED_EXTENSIONS
+    if ext not in allowed:
+        allowed_label = "PDF, DOCX, PNG, JPG, or WEBP" if allow_images else "PDF and DOCX"
         raise DocumentExtractionError(
             code="UNSUPPORTED_FILE_FORMAT",
-            message=f"Unsupported file type '{ext or 'unknown'}'. Only PDF and DOCX files are allowed.",
-            recovery_steps=["Export or save your document as .pdf or .docx and upload again."],
+            message=f"Unsupported file type '{ext or 'unknown'}'. Only {allowed_label} files are allowed.",
+            recovery_steps=[f"Upload a valid {allowed_label} file and try again."],
         )
 
     if not content:
@@ -75,7 +79,7 @@ def validate_upload(filename: str, content: bytes) -> Tuple[str, str]:
         raise DocumentExtractionError(
             code="FILE_TOO_LARGE",
             message=f"File exceeds the maximum allowed size of {settings.max_upload_size_mb} MB.",
-            recovery_steps=["Compress the PDF or remove large embedded images and retry."],
+            recovery_steps=["Compress the file or remove large embedded images and retry."],
         )
 
     if ext == ".pdf" and not content.lstrip()[:8].startswith(PDF_MAGIC):
@@ -91,6 +95,17 @@ def validate_upload(filename: str, content: bytes) -> Tuple[str, str]:
             message="The file extension is .docx, but its binary structure is not a valid Word document.",
             recovery_steps=["Save the file as .docx (not legacy .doc) in Word or LibreOffice."],
         )
+
+    if ext in IMAGE_EXTENSIONS:
+        try:
+            with Image.open(io.BytesIO(content)) as img:
+                img.verify()
+        except Exception as exc:
+            raise DocumentExtractionError(
+                code="INVALID_IMAGE_FILE",
+                message="The uploaded image could not be opened or appears corrupted.",
+                recovery_steps=["Upload a valid PNG, JPG, or WEBP screenshot of the job description."],
+            ) from exc
 
     return safe_name, ext.lstrip(".")
 
@@ -243,21 +258,24 @@ def extract_docx_text(content: bytes) -> Tuple[str, int, str, bool]:
     return combined, approx_pages, "python_docx", False
 
 
-def save_and_extract_document(filename: str, content: bytes, session_id: str) -> ExtractedDocument:
-    """Validate, securely store locally, and extract readable text from PDF or DOCX."""
-    safe_name, file_type = validate_upload(filename, content)
+def extract_image_text(content: bytes) -> str:
+    """Extract text from an uploaded JD image using local Tesseract OCR if available."""
+    if not _configure_tesseract():
+        raise DocumentExtractionError(
+            code="IMAGE_OCR_UNAVAILABLE",
+            message="Local Tesseract OCR is not installed.",
+        )
+    img = Image.open(io.BytesIO(content))
+    return _clean_text(pytesseract.image_to_string(img))
 
-    if file_type == "pdf":
-        text, page_count, method, used_ocr = extract_pdf_text(content)
-    else:
-        text, page_count, method, used_ocr = extract_docx_text(content)
 
+def store_validated_file(safe_name: str, content: bytes, session_id: str) -> str:
+    """Store validated upload locally inside upload_dir with path-traversal guard."""
     upload_root = Path(settings.upload_dir)
     upload_root.mkdir(parents=True, exist_ok=True)
     stored_name = f"{session_id}_{uuid.uuid4().hex[:8]}_{safe_name}"
     stored_path = (upload_root / stored_name).resolve()
 
-    # Path-traversal guard
     if upload_root.resolve() not in stored_path.parents:
         raise DocumentExtractionError(
             code="UNSAFE_FILEPATH",
@@ -265,10 +283,23 @@ def save_and_extract_document(filename: str, content: bytes, session_id: str) ->
         )
 
     stored_path.write_bytes(content)
+    return str(stored_path)
+
+
+def save_and_extract_document(filename: str, content: bytes, session_id: str) -> ExtractedDocument:
+    """Validate, securely store locally, and extract readable text from PDF or DOCX."""
+    safe_name, file_type = validate_upload(filename, content, allow_images=False)
+
+    if file_type == "pdf":
+        text, page_count, method, used_ocr = extract_pdf_text(content)
+    else:
+        text, page_count, method, used_ocr = extract_docx_text(content)
+
+    stored_path = store_validated_file(safe_name, content, session_id)
 
     return ExtractedDocument(
         original_filename=safe_name,
-        stored_filepath=str(stored_path),
+        stored_filepath=stored_path,
         file_type=file_type,
         file_size_bytes=len(content),
         page_count=page_count,

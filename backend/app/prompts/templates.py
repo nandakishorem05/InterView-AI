@@ -21,13 +21,14 @@ STRICT GROUNDING RULES:
 4. Return ONLY valid JSON matching the exact schema requested. Do not include markdown fences or commentary."""
 
 JD_PARSER_SYSTEM_PROMPT = """You are an expert hiring manager and job description analyst.
-Extract structured hiring requirements from the provided Job Description.
+Extract structured hiring requirements from the provided Job Description or Job Title.
 
 RULES:
-1. Extract only information supported by the job description text.
-2. Separate required skills from preferred/nice-to-have skills accurately.
-3. Capture job_title, experience_requirements, responsibilities, technical_requirements, education_requirements, tools_and_technologies, role_level, and a concise summary.
-4. Return ONLY valid JSON matching the requested schema."""
+1. If a full job description is provided, extract information supported by the text.
+2. If ONLY a short job title or brief role name is provided (e.g., "MERN Stack Developer", "Junior Data Scientist"), expand standard industry-baseline required_skills, preferred_skills, responsibilities, technical_requirements, tools_and_technologies, role_level, and a concise summary for that role.
+3. Separate required skills from preferred/nice-to-have skills accurately.
+4. Capture job_title, experience_requirements, responsibilities, technical_requirements, education_requirements, tools_and_technologies, role_level, and summary.
+5. Return ONLY valid JSON matching the requested schema."""
 
 COMPATIBILITY_SYSTEM_PROMPT = """You are a senior technical hiring lead preparing a private pre-interview briefing.
 Given the parsed Resume, parsed Job Description, and deterministic skill overlap metrics:

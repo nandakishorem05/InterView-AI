@@ -213,7 +213,7 @@ export default function UploadStep({
               </div>
               <div>
                 <h2 className="text-base font-bold text-slate-900">Step 2: Job Description</h2>
-                <p className="text-xs text-slate-500">Paste JD text or upload PDF/DOCX</p>
+                <p className="text-xs text-slate-500">Enter a job title, paste JD, or upload PDF / DOCX / Image</p>
               </div>
             </div>
             {jdData && (
@@ -231,7 +231,7 @@ export default function UploadStep({
                 jdMode === 'text' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              Paste Text
+              Type Title / Paste Text
             </button>
             <button
               type="button"
@@ -240,7 +240,7 @@ export default function UploadStep({
                 jdMode === 'file' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              Upload PDF / DOCX
+              Upload PDF / DOCX / Image
             </button>
           </div>
 
@@ -250,12 +250,12 @@ export default function UploadStep({
                 rows={5}
                 value={jdText}
                 onChange={(e) => setJdText(e.target.value)}
-                placeholder="Paste the target Job Description (role title, required skills, responsibilities, experience)..."
+                placeholder="Paste a full Job Description OR just type a job title (e.g., MERN Stack Developer)..."
                 className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               />
               <button
                 type="submit"
-                disabled={jdLoading || jdText.trim().length < 30}
+                disabled={jdLoading || jdText.trim().length < 2}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
                   jdData ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'
                 }`}
@@ -286,7 +286,7 @@ export default function UploadStep({
               {jdLoading ? (
                 <>
                   <Loader2 className="mb-2 h-8 w-8 animate-spin text-brand-600" />
-                  <p className="text-sm font-semibold">Analyzing uploaded JD...</p>
+                  <p className="text-sm font-semibold">Extracting &amp; analyzing JD...</p>
                 </>
               ) : jdData?.original_filename ? (
                 <>
@@ -298,20 +298,23 @@ export default function UploadStep({
                     Role: {jdData.parsed_jd.job_title}
                   </p>
                   <span className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm ring-1 ring-emerald-300">
-                    <RefreshCw className="h-3.5 w-3.5" /> Tap to replace JD file
+                    <RefreshCw className="h-3.5 w-3.5" /> Tap to replace JD file or image
                   </span>
                 </>
               ) : (
                 <>
                   <UploadCloud className="mb-2 h-8 w-8 text-indigo-500" />
                   <p className="text-sm font-semibold text-slate-800">
-                    Tap to upload Job Description (.pdf or .docx)
+                    Tap to upload JD (.pdf, .docx, .png, .jpg)
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Supports PDF, Word docs, or job-post screenshots
                   </p>
                 </>
               )}
               <input
                 type="file"
-                accept=".pdf,.docx"
+                accept=".pdf,.docx,.png,.jpg,.jpeg,.webp"
                 className="hidden"
                 disabled={jdLoading}
                 onChange={handleJdFileChange}

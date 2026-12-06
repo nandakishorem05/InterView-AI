@@ -20,7 +20,14 @@ from app.services.llm_client import (
     OllamaUnavailableError,
     get_llm_client,
 )
-from app.services.resume_extractor import DocumentExtractionError, save_and_extract_document
+from app.services.resume_extractor import (
+    DocumentExtractionError,
+    IMAGE_EXTENSIONS,
+    extract_image_text,
+    save_and_extract_document,
+    store_validated_file,
+    validate_upload,
+)
 from app.services.resume_parser import parse_resume_text
 
 router = APIRouter(prefix="/api/sessions", tags=["Documents & Analysis"])
@@ -143,16 +150,50 @@ async def upload_and_analyze_jd(
     if file is not None and file.filename:
         content = await file.read()
         try:
-            extracted = save_and_extract_document(file.filename, content, f"{session_id}_jd")
+            safe_name, file_type = validate_upload(file.filename, content, allow_images=True)
         except DocumentExtractionError as exc:
             raise HTTPException(
                 status_code=400,
                 detail={"code": exc.code, "message": exc.message, "recovery_steps": exc.recovery_steps},
             ) from exc
-        raw_jd = extracted.text
-        source_type = extracted.file_type
-        original_filename = extracted.original_filename
-        stored_filepath = extracted.stored_filepath
+
+        if f".{file_type}" in IMAGE_EXTENSIONS:
+            stored_filepath = store_validated_file(safe_name, content, f"{session_id}_jd")
+            source_type = f"image/{file_type}"
+            original_filename = safe_name
+            raw_jd = ""
+            try:
+                raw_jd = extract_image_text(content)
+            except DocumentExtractionError:
+                raw_jd = ""
+
+            if len(raw_jd.strip()) < 5:
+                mime = f"image/{'jpeg' if file_type == 'jpg' else file_type}"
+                raw_jd = await llm_client.extract_text_from_image(content, mime_type=mime)
+
+            if len(raw_jd.strip()) < 5:
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "code": "IMAGE_TEXT_EXTRACTION_FAILED",
+                        "message": "Could not read job description text from the uploaded image.",
+                        "recovery_steps": [
+                            "Upload a clearer screenshot, paste the JD text/title, or install Tesseract OCR locally."
+                        ],
+                    },
+                )
+        else:
+            try:
+                extracted = save_and_extract_document(file.filename, content, f"{session_id}_jd")
+            except DocumentExtractionError as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail={"code": exc.code, "message": exc.message, "recovery_steps": exc.recovery_steps},
+                ) from exc
+            raw_jd = extracted.text
+            source_type = extracted.file_type
+            original_filename = extracted.original_filename
+            stored_filepath = extracted.stored_filepath
     else:
         raw_jd = jd_text or ""
 

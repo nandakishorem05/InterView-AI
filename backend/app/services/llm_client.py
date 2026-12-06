@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import re
@@ -114,6 +115,10 @@ class BaseLLMClient(ABC):
         max_retries: int = 2,
     ) -> T:
         """Generate structured JSON validated against a Pydantic schema."""
+
+    async def extract_text_from_image(self, image_bytes: bytes, mime_type: str = "image/png") -> str:
+        """Optional vision fallback to transcribe text from an uploaded JD image."""
+        return ""
 
 
 class OllamaLLMClient(BaseLLMClient):
@@ -656,6 +661,61 @@ class OpenAICompatibleLLMClient(BaseLLMClient):
             code="INVALID_MODEL_JSON",
             message=f"Model '{active_model}' failed structured JSON validation: {last_error}",
         )
+
+    async def extract_text_from_image(self, image_bytes: bytes, mime_type: str = "image/png") -> str:
+        """Use a vision-capable Groq/OpenAI-compatible model to transcribe a JD screenshot."""
+        if not self.api_key.strip():
+            return ""
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        data_uri = f"data:{mime_type};base64,{b64}"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        vision_candidates = [
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "qwen/qwen3.8-27b",
+            self.default_model,
+        ]
+        try:
+            available = await self.list_available_models()
+            if available:
+                filtered = [m for m in vision_candidates if m in available]
+                if filtered:
+                    vision_candidates = filtered
+        except Exception:
+            pass
+
+        for v_model in vision_candidates:
+            payload = {
+                "model": v_model,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Transcribe ALL text from this job description image accurately in plain text. Return only the extracted text.",
+                            },
+                            {"type": "image_url", "image_url": {"url": data_uri}},
+                        ],
+                    }
+                ],
+                "temperature": 0.1,
+                "max_tokens": 1200,
+            }
+            try:
+                async with httpx.AsyncClient(timeout=float(self.timeout_seconds)) as client:
+                    resp = await client.post(
+                        f"{self.api_base}/chat/completions", json=payload, headers=headers
+                    )
+                    if resp.status_code < 400:
+                        txt = resp.json()["choices"][0]["message"]["content"]
+                        if txt and txt.strip():
+                            return txt.strip()
+            except Exception as exc:
+                logger.warning("Vision JD extraction failed on %s: %s", v_model, exc)
+        return ""
 
 
 _default_ollama_client = OllamaLLMClient()
